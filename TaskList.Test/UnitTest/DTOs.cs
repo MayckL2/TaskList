@@ -6,12 +6,12 @@ using Xunit.Abstractions;
 using FluentAssertions;
 
 namespace TaskList.Tests.UnitTest;
-public class CrudTask
+public class DTOs
 {
     private readonly Faker _faker = new("pt_BR");
     private readonly ITestOutputHelper _output;
 
-    public CrudTask(ITestOutputHelper output)
+    public DTOs(ITestOutputHelper output)
     {
         _output = output;
     }
