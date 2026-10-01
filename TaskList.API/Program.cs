@@ -239,6 +239,9 @@ builder
     .AddSubscriptionType<TaskSubscription>()
     .AddInMemorySubscriptions();
 
+builder.Services.AddReverseProxy()
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+
 var app = builder.Build();
 
 // DASHBOARD (monitoring interface)
@@ -382,6 +385,8 @@ recurringJobManager.AddOrUpdate<IHangFire>(
 app.MapGet("/ping", () => "pong");
 
 app.UseSerilogRequestLogging();
+
+app.MapReverseProxy();
 
 try
 {
