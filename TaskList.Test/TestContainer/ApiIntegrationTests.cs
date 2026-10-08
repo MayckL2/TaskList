@@ -14,22 +14,14 @@ public class ApiIntegrationTests : IClassFixture<IntegrationTestWebAppFactory>
         _client = factory.CreateClient();
     }
 
-    [Fact(Skip="Only when docker is running")]
+    [Fact]
     [Trait("Category", "container")]
     public async Task Get_ApiEndpoint_ReturnsSuccess()
     {
-        // Arrange: (opcional) Rodar migrações no banco de dados do container
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider.GetRequiredService<TaskContext>();
-            await dbContext.Database.MigrateAsync(); // Aplica as migrações
-        }
-
         // Act
-        var response = await _client.GetAsync("/api/weatherforecast");
+        var response = await _client.GetAsync("/api/Health/detailed");
 
         // Assert
         response.EnsureSuccessStatusCode(); // Verifica se o status é 200 OK
-        // ... outras asserções
     }
 }
