@@ -15,9 +15,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
 using Serilog;
 using StackExchange.Redis;
+using TaskList.API;
 using TaskList.Contexts;
 using TaskList.Data;
 using TaskList.GraphQL;
@@ -25,7 +31,6 @@ using TaskList.Middlewares;
 using TaskList.Models;
 using TaskList.Repositories;
 using TaskList.Services;
-using TaskList.API;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -239,8 +244,27 @@ builder
     .AddSubscriptionType<TaskSubscription>()
     .AddInMemorySubscriptions();
 
-builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+
+// Configura o OpenTelemetry para escutar as variáveis de ambiente do docker-compose
+builder
+    .Services.AddOpenTelemetry()
+    .ConfigureResource(resource =>
+        resource.AddService(builder.Configuration["OTEL_SERVICE_NAME"] ?? "tasklist-service")
+    )
+    .WithTracing(tracing =>
+        tracing
+            .AddAspNetCoreInstrumentation() // Captura requisições HTTP automáticas da sua API
+            .AddHttpClientInstrumentation() // Captura chamadas HTTP externas que sua API fizer
+            .AddOtlpExporter()
+    ) // Envia para o otel-collector via gRPC
+    .WithMetrics(metrics =>
+        metrics
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddRuntimeInstrumentation() // Captura uso de CPU/Memória do ambiente .NET (.NET Runtime)
+            .AddOtlpExporter()
+    );
 
 var app = builder.Build();
 
@@ -328,8 +352,8 @@ if (app.Environment.IsDevelopment())
             .AddPreferredSecuritySchemes("BearerAuth");
     });
 
-    using var scope = app.Services.CreateScope();
-    var mapper = scope.ServiceProvider.GetRequiredService<IMapper>();
+    using var appScope = app.Services.CreateScope();
+    var mapper = appScope.ServiceProvider.GetRequiredService<IMapper>();
 
     // Validate all mapping
     try
